@@ -1,6 +1,6 @@
-# Falcon 9 First Stage Landing Prediction
+# Falcon 9 first-stage landing prediction
 
-**End-to-end data science capstone predicting whether SpaceX's Falcon 9 first stage will land successfully — built for the IBM Applied Data Science Professional Certificate.**
+I compared four classifiers on 90 historical flights for the IBM Applied Data Science Capstone. Each got 15 of 18 test flights right. The most common mistake was predicting a successful landing when the first stage was lost or no attempt was made.
 
 ![Python](https://img.shields.io/badge/Python-3.x-3776AB?logo=python&logoColor=white)
 ![scikit-learn](https://img.shields.io/badge/scikit--learn-ML-F7931E?logo=scikit-learn&logoColor=white)
@@ -9,40 +9,26 @@
 ![Plotly Dash](https://img.shields.io/badge/Plotly_Dash-Dashboard-3F4F75?logo=plotly&logoColor=white)
 ![Folium](https://img.shields.io/badge/Folium-Geospatial-77B829)
 
-SpaceX advertises Falcon 9 launches at roughly \$62M versus \$165M+ for competing providers largely because it recovers and reuses the first stage. This project collects public launch data, explores what drives successful recoveries using SQL, visualization, and geospatial mapping, serves an interactive Plotly Dash dashboard, and compares tuned binary classifiers predicting landing outcome (`class = 1` for success, `0` for failure or no attempt).
+## Data sources
 
----
-
-## Pipeline Overview
-
-```text
-SpaceX REST API ──┐
-                  ├──► Data Wrangling ──► SQLite & Visual EDA ──► Feature Engineering ──► Tuned Classifiers
-Wikipedia HTML  ──┘     (90 launches)      + Folium Maps          (1-hot, 83 cols)        (10-fold CV + Test)
-                                              │
-                                              └──► Interactive Plotly Dash App (spacex-dash-app.py)
-```
-
----
+The collection notebooks explore SpaceX API records and Wikipedia launch tables. The classification notebook uses two IBM snapshots with 90 matching flight numbers and 83 input features. A label of 1 means a successful landing. A label of 0 covers failures and flights without an attempt. The Dash app uses a separate 56-row sample.
 
 ## Model Results
 
-All models were trained on the same **80/20 train/test split** (`random_state=2`: **72 training / 18 test** launches) after `StandardScaler` normalization, with hyperparameters tuned via 10-fold `GridSearchCV` in [`SpaceX_Machine Learning Prediction_Part_5.ipynb`](SpaceX_Machine%20Learning%20Prediction_Part_5.ipynb).
+All four models correctly classified **15 of 18 test flights**. Each identified all 12 successful landings and incorrectly predicted success for three of the other six flights. Always predicting success would get 12 of 18 right.
 
-| Model | Best Hyperparameters | 10-Fold CV Accuracy | Test Accuracy (n=18) |
-|---|---|---:|---:|
-| **Logistic Regression** | `C=0.01`, `penalty='l2'`, `solver='lbfgs'` | 84.64% | **83.33%** |
-| **Support Vector Machine (SVC)** | `C=1.0`, `gamma≈0.0316`, `kernel='sigmoid'` | 84.82% | **83.33%** |
-| **k-Nearest Neighbors (kNN)** | `n_neighbors=10`, `p=1`, `algorithm='auto'` | 84.82% | **83.33%** |
-| **Decision Tree** | `criterion='entropy'`, `max_depth=8`, `max_features='sqrt'`, `min_samples_leaf=4`, `min_samples_split=5`, `splitter='random'` | **87.68%** | 66.67% |
+| Classifier | Mean accuracy across 10 training folds | Test accuracy | F1 for successful landings |
+| --- | ---: | ---: | ---: |
+| Logistic regression | 84.64% | 15/18 (83.33%) | 0.889 |
+| Support vector classifier | 82.14% | 15/18 (83.33%) | 0.889 |
+| Decision tree | 87.68% | 15/18 (83.33%) | 0.889 |
+| k-nearest neighbors | 84.82% | 15/18 (83.33%) | 0.889 |
 
-### Takeaways & Evaluation Notes
+The [evaluation notebook](SpaceX_Machine%20Learning%20Prediction_Part_5.ipynb) checks that the two IBM tables have matching flight numbers, then reserves 18 flights before scaling. On the remaining 72 flights, each cross-validation fold fits its own scaler inside a scikit-learn pipeline. The final pipeline refits on all 72 training flights and transforms the test rows with that same scaler.
 
-- **Three-way tie on held-out test data:** Logistic Regression, SVC, and kNN all achieved **83.33%** (15/18) on the test set with tight CV-to-test agreement (~1.3–1.5 pp gap).
-- **Decision Tree overfitting / sensitivity:** Although the Decision Tree topped 10-fold CV at **87.68%**, it dropped to **66.67%** (12/18) on the test set—a 21 pp gap highlighting high variance on a small 90-row dataset. In addition, 3,240 of 6,480 grid-search fits failed due to `max_features='auto'` being unsupported in newer scikit-learn releases.
-- **Test-set granularity:** With only 18 test launches, a single misclassified flight shifts test accuracy by **5.56 pp**, so these scores should be read as directional comparisons rather than tight benchmarks.
+The revised run uses scikit-learn 1.8.0, NumPy 2.3.5 and pandas 2.2.3. The split and decision tree use seed 2. The notebook prints the selected parameters and confusion matrices. Earlier versions scaled the full dataset before splitting and used inconsistent inputs for logistic regression.
 
----
+One test flight changes accuracy by 5.56 percentage points. The split was reused while revising the analysis, and the precomputed features come from IBM. These results describe a historical course dataset. A prospective forecast would require a time-based evaluation and a check of which features were available before launch.
 
 ## Project Components
 
@@ -55,8 +41,7 @@ All models were trained on the same **80/20 train/test split** (`random_state=2`
 | **5. Visual EDA & Features** | [`edadataviz.ipynb`](edadataviz.ipynb) | Builds Matplotlib/Seaborn plots across flight number, payload mass, launch site, orbit type, and yearly success trend; one-hot encodes categorical columns (`get_dummies`, 80 columns) and casts features to `float64`. |
 | **6. Geospatial Analysis** | [`lab_jupyter_launch_site_location.ipynb`](lab_jupyter_launch_site_location.ipynb) | Maps all four launch sites with **Folium** (`MarkerCluster`, success/failure markers, proximity circles) and computes great-circle distances (Haversine) to nearby coastline/infrastructure. |
 | **7. Interactive Dashboard** | [`spacex-dash-app.py`](spacex-dash-app.py) | Serves a **Plotly Dash** app with a launch-site dropdown, payload mass range slider (`0–10,000 kg`), site success pie chart, and payload-vs-outcome scatter plot colored by booster version category. |
-| **8. ML Prediction** | [`SpaceX_Machine Learning Prediction_Part_5.ipynb`](SpaceX_Machine%20Learning%20Prediction_Part_5.ipynb) | Standardizes the 83-feature dataset (`dataset_part_3.csv`), tunes Logistic Regression, SVC, Decision Tree, and kNN with 10-fold `GridSearchCV`, plots confusion matrices, and compares test accuracies. |
-
+| **8. ML Prediction** | [`SpaceX_Machine Learning Prediction_Part_5.ipynb`](SpaceX_Machine%20Learning%20Prediction_Part_5.ipynb) | Splits the data before scaling, tunes four pipelines with 10-fold cross-validation and reports test accuracy, F1 and confusion matrices. |
 ---
 
 ## Verified Data Highlights
@@ -89,11 +74,11 @@ pip install pandas numpy matplotlib seaborn scikit-learn requests beautifulsoup4
 jupyter lab
 ```
 
-> **Note on JupyterLite / Pyodide notebooks:** Three notebooks (`edadataviz.ipynb`, `lab_jupyter_launch_site_location.ipynb`, and `SpaceX_Machine Learning Prediction_Part_5.ipynb`) were originally executed in the IBM JupyterLite (Pyodide) environment and use `from js import fetch` to download remote CSVs. To run them in standard local Jupyter, replace the `fetch` cells with `pd.read_csv(URL)`.
+Open the Part 5 prediction notebook in Jupyter and run all cells. It reads dataset_part_2.csv and dataset_part_3.csv from the working directory or downloads them from IBM. The separate visualization and mapping labs use JupyterLite. In local Jupyter, replace their JavaScript fetch calls with pandas.read_csv(URL).
 
-### 3. Run the Interactive Dash App
+### 3. Run the interactive dashboard
 
-[`spacex-dash-app.py`](spacex-dash-app.py) expects `spacex_launch_dash.csv` in the same directory (not committed to this repository; sourced from the IBM lab assets):
+The app checks for spacex_launch_dash.csv beside the script, then loads the [IBM snapshot](https://cf-courses-data.s3.us.cloud-object-storage.appdomain.cloud/IBM-DS0321EN-SkillsNetwork/datasets/spacex_launch_dash.csv) if the file is absent.
 
 ```bash
 python spacex-dash-app.py
@@ -101,14 +86,9 @@ python spacex-dash-app.py
 
 ---
 
-## Limitations & Next Steps
+## Reproducibility limits
 
-- **Small sample size:** 90 launches (18 test) limits statistical confidence and causes high variance in tree-based models. Expanding the dataset with newer Falcon 9 launches from the SpaceX API or Wikipedia would yield stronger evaluation.
-- **Decision Tree grid:** Remove deprecated `max_features='auto'` from the parameter grid so all hyperparameter combinations evaluate cleanly in modern scikit-learn.
-- **Dashboard & feature parity:** Commit the intermediate CSV snapshots or a single reproducible download script, and align `edadataviz.ipynb`'s 80-column feature matrix with the 83-column `dataset_part_3.csv` consumed by Part 5.
-- **Additional metrics:** Add precision, recall, F1, and ROC-AUC (or repeated stratified k-fold CV) alongside accuracy to evaluate landing predictions more reliably.
-
----
+The exploratory notebook produces 80 columns. Part 5 uses the 83-column IBM snapshot directly. Rebuilding that snapshot from raw launches would require reconciling those feature definitions.
 
 ## Tech Stack
 
