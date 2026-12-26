@@ -1,4 +1,5 @@
-# Import required libraries
+"""Explore the IBM Falcon 9 dashboard snapshot by site and payload."""
+from pathlib import Path
 import pandas as pd
 import dash
 from dash import html
@@ -6,8 +7,9 @@ from dash import dcc
 from dash.dependencies import Input, Output
 import plotly.express as px
 
-# Read the airline data into pandas dataframe
-spacex_df = pd.read_csv("spacex_launch_dash.csv")
+DATA_URL = "https://cf-courses-data.s3.us.cloud-object-storage.appdomain.cloud/IBM-DS0321EN-SkillsNetwork/datasets/spacex_launch_dash.csv"
+local_csv = Path(__file__).with_name("spacex_launch_dash.csv")
+spacex_df = pd.read_csv(local_csv if local_csv.is_file() else DATA_URL)
 max_payload = spacex_df['Payload Mass (kg)'].max()
 min_payload = spacex_df['Payload Mass (kg)'].min()
 
@@ -28,7 +30,7 @@ app.layout = html.Div(children=[html.H1('SpaceX Launch Records Dashboard',
                                                          {'label': 'CCAFS SLC-40', 'value': 'CCAFS SLC-40'}
                                                     ], value='ALL',
                                             placeholder="Select a Launch Site", 
-                                            searchable=True),
+                                            clearable=False, searchable=True),
                                 html.Br(),
 
                                 # TASK 2: Add a pie chart to show the total successful launches count for all sites
@@ -56,11 +58,11 @@ app.layout = html.Div(children=[html.H1('SpaceX Launch Records Dashboard',
 
 def build_graph(site_dropdown):
     if site_dropdown == 'ALL':
-        piechart = px.pie(data_frame = spacex_df, names='Launch Site', values='class' ,title='Total Launches for All Sites')
+        piechart = px.pie(data_frame = spacex_df, names='Launch Site', values='class' ,title='Successful landings by launch site')
         return piechart
     else:
         specific_df=spacex_df.loc[spacex_df['Launch Site'] == site_dropdown]
-        piechart = px.pie(data_frame = specific_df, names='class',title='Total Launch for a Site')
+        piechart = px.pie(data_frame = specific_df, names='class',title='Landing outcomes at '+site_dropdown+' (1 = success)')
         return piechart
 # TASK 4:
 # Add a callback function for `site-dropdown` and `payload-slider` as inputs, `success-payload-scatter-chart` as output
@@ -78,8 +80,7 @@ def update_graph(site_dropdown, payload_slider):
         return scatterplot
     else:
         specific_df=spacex_df.loc[spacex_df['Launch Site'] == site_dropdown]
-        filtered_data = specific_df[(specific_df['Payload Mass (kg)']>=payload_slider[0])
-        &(spacex_df['Payload Mass (kg)']<=payload_slider[1])]
+        filtered_data = specific_df[specific_df['Payload Mass (kg)'].between(*payload_slider)]
         scatterplot = px.scatter(data_frame=filtered_data, x="Payload Mass (kg)", y="class", 
         color="Booster Version Category")
         return scatterplot
